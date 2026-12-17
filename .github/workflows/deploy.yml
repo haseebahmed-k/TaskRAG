@@ -1,4 +1,3 @@
-
 name: ReactJS Build and Deploy
 
 on:
@@ -47,25 +46,26 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      # 6. Prepare EC2 deployment directory
-      - name: Prepare EC2 directory
+      # 7. Copy build files and start.sh to EC2
+      - name: Deploy files using SCP
         env:
           HOST: ${{ secrets.EC2_HOST }}
           USER: ${{ secrets.EC2_USERNAME }}
-          DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
-        run: |
-          ssh -i ~/.ssh/deploy_key \
-            "$USER@$HOST" \
-            "mkdir -p '$DEPLOY_PATH'"
-
-      # 7. Copy build files to EC2
-      - name: Deploy using SCP
-        env:
-          HOST: ${{ secrets.EC2_HOST }}
-          USER: ${{ secrets.EC2_USERNAME }}
-          DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
         run: |
           scp -i ~/.ssh/deploy_key \
             -r dist/. \
-            "$USER@$HOST:$DEPLOY_PATH/"
+            "$USER@$HOST:~/financeTracker/dist/"
 
+          scp -i ~/.ssh/deploy_key \
+            start.sh \
+            "$USER@$HOST:~/financeTracker/start.sh"
+
+      # 8. Execute start.sh on EC2 to deploy to Nginx
+      - name: Run start script on EC2
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          USER: ${{ secrets.EC2_USERNAME }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            "$USER@$HOST" \
+            "chmod +x ~/financeTracker/start.sh && ~/financeTracker/start.sh"
